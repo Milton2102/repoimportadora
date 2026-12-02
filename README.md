@@ -1,6 +1,6 @@
-# Importadora Larraín
+# Importadora Larraín — Frontend
 
-Tienda online de productos electrónicos importados, bajo el modelo "Yo lo importo por ti". Proyecto académico de **Desarrollo Fullstack II (DSY1104)**.
+Aplicación web de tienda online de productos electrónicos importados bajo el modelo **"Yo lo importo por ti"**. Proyecto académico de **Desarrollo Fullstack II (DSY1104)** — Duoc UC.
 
 ## Integrantes
 
@@ -10,95 +10,101 @@ Tienda online de productos electrónicos importados, bajo el modelo "Yo lo impor
 
 ## Tecnologías
 
-- Next.js 16 (App Router), React 19 y TypeScript
-- Bootstrap 5 para el diseño responsivo
-- Jasmine y Karma para las pruebas unitarias
-- `json-server` como API de prueba opcional
+- **Next.js 16** (App Router) y **React 19**
+- **TypeScript 5**
+- **Bootstrap 5** para diseño responsivo
+- **Jasmine + Karma** (ChromeHeadless) para pruebas unitarias y cobertura
 
-## Páginas
+## Páginas y rutas
 
-| Ruta | Descripción |
-| --- | --- |
-| `/` | Inicio con productos destacados, beneficios y llamado a registrarse |
-| `/productos` | Catálogo completo de productos |
-| `/productos/[id]` | Detalle del producto, selector de cantidad y botón de compra |
-| `/carrito` | Carrito y formulario de compra (requiere sesión iniciada) |
-| `/contacto` | Formulario de contacto validado |
-| `/login` | Inicio de sesión |
-| `/registro` | Registro de usuarios |
-| `/nosotros` | Historia, motivación y valores de la empresa |
+| Ruta | Acceso | Descripción |
+| --- | --- | --- |
+| `/` | Pública | Portada institucional con productos destacados, beneficios y llamado a registrarse |
+| `/productos` | Pública | Catálogo completo de productos consumido desde el backend (muestra etiqueta **Agotado** si no hay stock) |
+| `/productos/[id]` | Pública | Detalle del producto, stock exacto en unidades, selector de cantidad y botón de compra |
+| `/carrito` | Requiere sesión | Carrito de compras persistente, control de stock y formulario de despacho/pago |
+| `/pedidos` | Requiere sesión | Historial de pedidos confirmados del usuario autenticado |
+| `/contacto` | Pública | Formulario de contacto con validación de nombre, correo y comentario |
+| `/login` | Pública | Inicio de sesión mediante JWT |
+| `/registro` | Pública | Registro de nuevos usuarios |
+| `/nosotros` | Pública | Historia, propuesta de valor y objetivos de la empresa |
 
-## Funcionamiento
+## Funcionamiento e integración con el Backend
 
-- El catálogo se carga desde `datos/productos.ts` y muestra todos los productos. Los que no tienen stock aparecen con el badge "Agotado" y el botón deshabilitado.
-- En el catálogo, cada tarjeta agrega 1 unidad al carrito. En el detalle del producto se puede elegir la cantidad, sin superar el stock disponible.
-- Al finalizar la compra se descuenta el stock y se vacía el carrito.
-- Los usuarios y la sesión se guardan en `localStorage`. Si no hay sesión, `/carrito` redirige a `/login`.
-- El formulario de contacto solo acepta correos `@duoc.cl`, `@profesor.duoc.cl` y `@gmail.com`.
+El frontend se comunica exclusivamente con el **API Gateway** del backend (`http://localhost:9090` por defecto, configurable mediante la variable de entorno `NEXT_PUBLIC_GATEWAY_URL`):
 
-## Estructura
+- **Catálogo (`utils/productosApi.ts` + `ProductosContext.tsx`):** obtiene los productos y su stock real en tiempo real desde `GET /products` y `GET /products/{id}`. En el catálogo solo se marca con badge rojo **Agotado** cuando el stock es `0`; las unidades exactas se muestran dentro de la vista de detalle.
+- **Autenticación JWT (`utils/usuariosApi.ts` + `InicioSesion.tsx`):** registra cuentas en `POST /api/auth/registro` e inicia sesión en `POST /api/auth/login`. Guarda solo el token JWT y datos básicos de sesión en `localStorage` (nunca la contraseña).
+- **Carrito y Pedidos (`utils/pedidosApi.ts` + `CarritoContext.tsx` + `PedidosContext.tsx`):** todas las peticiones a `/api/v1/carrito/**` y `/api/v1/pedidos/**` envían el encabezado `Authorization: Bearer <token>`. El backend valida el stock en vivo al agregar/modificar cantidades y descuenta el inventario automáticamente al confirmar el pedido.
+- **Validaciones (`utils/validaciones.ts`):** el formulario de contacto solo permite correos `@duoc.cl`, `@profesor.duoc.cl` y `@gmail.com`, y valida nombres, apellidos, contraseñas (4 a 10 caracteres) y RUN chileno (Módulo 11).
 
-```
+## Estructura del proyecto
+
+```text
 app/
-  page.tsx                  inicio
-  layout.tsx                diseño global y proveedores
-  productos/page.tsx        catálogo
-  productos/[id]/page.tsx   detalle
-  carrito/page.tsx
-  contacto/page.tsx
-  login/page.tsx
-  registro/page.tsx
-  nosotros/page.tsx
+  layout.tsx                diseño global y proveedores de contexto
+  page.tsx                  página de inicio
+  productos/page.tsx        catálogo completo
+  productos/[id]/page.tsx   ficha de detalle del producto
+  carrito/page.tsx          carrito de compras y checkout
+  pedidos/page.tsx          historial de pedidos del usuario
+  contacto/page.tsx         formulario de contacto
+  login/page.tsx            inicio de sesión
+  registro/page.tsx         registro de usuarios
+  nosotros/page.tsx         información institucional
 components/
-  Navbar.tsx
-  Footer.tsx
-  ItemProducto.tsx          tarjeta del catálogo
-  AgregarAlCarrito.tsx      cantidad y compra en el detalle
-  CarritoContext.tsx        estado del carrito
-  ProductosContext.tsx      estado del stock
-  InicioSesion.tsx          estado de sesión y usuarios
-  FormularioContacto.tsx
-  FormularioLogin.tsx
-  FormularioRegistro.tsx
-datos/productos.ts          catálogo de 12 productos
-utils/validaciones.ts       reglas de validación
-utils/productosApi.ts       cliente de la API de prueba
-public/imagenes/            imágenes de los productos
-tests/                      pruebas Jasmine y mocks
+  Navbar.tsx                barra de navegación responsiva, sesión y contador de carrito
+  Footer.tsx                pie de página
+  ItemProducto.tsx          tarjeta de producto en catálogo e inicio
+  AgregarAlCarrito.tsx      disponibilidad de stock y selector de cantidad en detalle
+  ProductosContext.tsx      estado del catálogo sincronizado con el API Gateway
+  CarritoContext.tsx        estado del carrito conectado al microservicio de pedidos
+  PedidosContext.tsx        estado y confirmación del historial de pedidos
+  InicioSesion.tsx          contexto de autenticación JWT
+  FormularioContacto.tsx    formulario validado de contacto
+  FormularioLogin.tsx       formulario de inicio de sesión
+  FormularioRegistro.tsx    formulario de registro de cuentas
+utils/
+  tipos.ts                  modelo compartido de Producto
+  productosApi.ts           cliente HTTP para /products y URL base del Gateway
+  usuariosApi.ts            cliente HTTP para /api/auth (login y registro)
+  pedidosApi.ts             cliente HTTP autenticado para /api/v1/carrito y /api/v1/pedidos
+  validaciones.ts           reglas de validación de formularios
+public/imagenes/            imágenes optimizadas (.webp) de los productos
+tests/                      pruebas unitarias con Jasmine/Karma y mocks
 ```
-
-
 
 ## Cómo ejecutar
 
-Instalar dependencias:
+### Requisitos previos
 
-```bash
-npm install
-```
+- **Node.js 20+** y **npm 10+**
+- Backend de microservicios levantado con el **API Gateway** escuchando en `http://localhost:9090` (y MySQL en `localhost:3306`).
 
-Iniciar la aplicación en `http://localhost:3000`:
+### Instalación y arranque
 
-```bash
-npm run dev
-```
+1. Instalar dependencias:
 
-Iniciar la API de prueba en `http://localhost:4000/products` (opcional):
+   ```bash
+   npm install
+   ```
 
-```bash
-npm run api
-```
+2. *(Opcional)* Si el API Gateway corre en otra dirección o puerto, crea un archivo `.env.local`:
 
-## Pruebas unitarias
+   ```env
+   NEXT_PUBLIC_GATEWAY_URL=http://localhost:9090
+   ```
 
-```bash
-npm test
-```
+3. Iniciar el servidor de desarrollo en `http://localhost:3000`:
 
-Ejecuta Karma con Jasmine en ChromeHeadless. Muestra el detalle de cada prueba en consola y genera el reporte de cobertura en `coverage/html/index.html`.
+   ```bash
+   npm run dev
+   ```
 
-| Archivo | Qué prueba |
-| --- | --- |
-| `tests/validaciones.spec.js` | Validaciones de correo, RUN, nombre, contraseña y formulario de contacto; servicio `productosApi` con mocks de `fetch` |
-| `tests/componentes.spec.js` | `Navbar`, `Footer`, `ItemProducto`, `AgregarAlCarrito`, contextos de carrito y stock, página de productos, y los formularios de contacto, login y registro |
-| `tests/mocks/` | Mocks de `next/link` y `next/navigation` |
+### Scripts disponibles
+
+- `npm run dev` — inicia el servidor de desarrollo en `http://localhost:3000`
+- `npm run build` — genera la compilación de producción
+- `npm run start` — ejecuta la aplicación compilada
+- `npm run lint` — analiza el código con ESLint
+- `npm test` — ejecuta las pruebas unitarias con Karma + Jasmine en ChromeHeadless y genera el reporte de cobertura en `coverage/html/index.html`
