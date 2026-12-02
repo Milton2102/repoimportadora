@@ -4,8 +4,9 @@ import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCarrito } from "../../components/CarritoContext";
-import { useProductos } from "../../components/ProductosContext";
 import { useAuth } from "../../components/InicioSesion";
+import { usePedidos } from "../../components/PedidosContext";
+import { useProductos } from "../../components/ProductosContext";
 import { validarNombre } from "../../utils/validaciones";
 
 interface DatosCheckout {
@@ -24,11 +25,13 @@ export default function CarritoPage() {
     quitarDelCarrito,
     actualizarCantidad,
     vaciarCarrito,
+    recargarCarrito,
     totalUnidades,
     totalPrecio,
   } = useCarrito();
 
-  const { descontarStock } = useProductos();
+  const { registrarPedido } = usePedidos();
+  const { productoActual, recargar: recargarProductos } = useProductos();
 
   useEffect(() => {
     if (!cargando && !usuarioActual) {
@@ -54,7 +57,17 @@ export default function CarritoPage() {
   }, [usuarioActual]);
 
   const [errores, setErrores] = useState<Partial<DatosCheckout>>({});
+  const [errorCompra, setErrorCompra] = useState<string | null>(null);
+  const [procesando, setProcesando] = useState<boolean>(false);
   const [compraExitosa, setCompraExitosa] = useState<boolean>(false);
+
+  // Con Next.js 16 (cacheComponents), el estado de la página puede preservarse al navegar.
+  // Si el usuario agrega nuevos productos al carrito, limpiamos el estado de compra anterior.
+  useEffect(() => {
+    if (compraExitosa && carrito.length > 0) {
+      setCompraExitosa(false);
+    }
+  }, [compraExitosa, carrito.length]);
 
   const actualizar = (campo: keyof DatosCheckout, valor: string) => {
     setDatos((prev) => ({ ...prev, [campo]: valor }));
@@ -70,13 +83,48 @@ export default function CarritoPage() {
     return Object.keys(e).length === 0;
   };
 
-  const finalizarCompra = (e: React.FormEvent) => {
+  const finalizarCompra = async (e: React.FormEvent) => {
     e.preventDefault();
+    setErrorCompra(null);
     if (carrito.length === 0) return;
     if (!validar()) return;
-    descontarStock(carrito);
-    vaciarCarrito();
-    setCompraExitosa(true);
+    if (!usuarioActual) return;
+
+    setProcesando(true);
+    try {
+      const pedido = await registrarPedido({
+        direccion: datos.direccion,
+        comuna: datos.comuna,
+        metodoPago: datos.metodoPago,
+        observaciones: datos.observaciones,
+      });
+      if (!pedido) {
+        setErrorCompra("No se pudo confirmar el pedido. Verifica que el servicio de pedidos esté activo.");
+        return;
+      }
+      await recargarCarrito();
+      recargarProductos();
+      setCompraExitosa(true);
+    } catch (err) {
+      setErrorCompra(
+        err instanceof Error
+          ? err.message
+          : "Ocurrió un error al comunicarse con el servidor de pedidos."
+      );
+    } finally {
+      setProcesando(false);
+    }
+  };
+
+  const manejarCambioCantidad = async (id: string, nuevaCantidad: number) => {
+    setErrorCompra(null);
+    try {
+      await actualizarCantidad(id, nuevaCantidad);
+    } catch (err) {
+      setErrorCompra(
+        err instanceof Error ? err.message : "No se pudo actualizar la cantidad."
+      );
+    }
   };
 
   if (cargando || !usuarioActual) {
@@ -87,7 +135,7 @@ export default function CarritoPage() {
     );
   }
 
-  if (compraExitosa) {
+  if (compraExitosa && carrito.length === 0) {
     return (
       <div className="py-3 text-center">
         <div className="card shadow-sm border-0 p-5 bg-white mx-auto" style={{ maxWidth: "600px" }}>
@@ -98,9 +146,22 @@ export default function CarritoPage() {
           <p className="text-secondary mb-4">
             Gracias por confiar en Importadora Larraín.
           </p>
-          <Link href="/productos" className="btn boton px-4 py-2 mx-auto">
-            Seguir comprando
-          </Link>
+          <div className="d-flex justify-content-center gap-2">
+            <Link
+              href="/pedidos"
+              className="btn boton px-4 py-2"
+              onClick={() => setCompraExitosa(false)}
+            >
+              Ver mis pedidos
+            </Link>
+            <Link
+              href="/productos"
+              className="btn btn-outline-secondary px-4 py-2"
+              onClick={() => setCompraExitosa(false)}
+            >
+              Seguir comprando
+            </Link>
+          </div>
         </div>
       </div>
     );
@@ -134,24 +195,36 @@ export default function CarritoPage() {
             <div className="card-body">
               <h2 className="h5 fw-bold text-azul mb-3">Productos</h2>
 
-              {carrito.map(({ producto, cantidad }) => (
+              {carrito.map(({ producto, cantidad }) => {
+                const catalogo = productoActual(producto);
+                const stockMax = catalogo.stock;
+                const excedeStock = stockMax !== undefined && cantidad > stockMax;
+
+                return (
                 <div
                   key={producto.id}
                   className="d-flex align-items-center gap-3 py-3 border-bottom"
                 >
                   <img
-                    src={producto.imagen}
-                    alt={producto.nombre}
+                    src={producto.image}
+                    alt={producto.name}
                     style={{ width: "60px", height: "60px", objectFit: "contain" }}
                     className="rounded bg-white border"
                   />
                   <div className="flex-grow-1">
                     <p className="fw-bold mb-0 small text-azul">
-                      {producto.nombre}
+                      {producto.name}
                     </p>
                     <p className="text-naranjo fw-bold mb-0 small">
-                      {producto.precio}
+                      {producto.price}
                     </p>
+                    {stockMax !== undefined && (
+                      <p className={`mb-0 small ${excedeStock ? "text-danger fw-bold" : "text-muted"}`}>
+                        {excedeStock
+                          ? `Stock disponible: ${stockMax} (reduce la cantidad)`
+                          : `Stock disponible: ${stockMax}`}
+                      </p>
+                    )}
                   </div>
 
                   <div className="input-group input-group-sm" style={{ maxWidth: "110px" }}>
@@ -159,7 +232,7 @@ export default function CarritoPage() {
                       className="btn btn-outline-secondary"
                       type="button"
                       onClick={() =>
-                        actualizarCantidad(producto.id, cantidad - 1)
+                        manejarCambioCantidad(String(producto.id), cantidad - 1)
                       }
                       disabled={cantidad <= 1}
                     >
@@ -172,8 +245,9 @@ export default function CarritoPage() {
                       className="btn btn-outline-secondary"
                       type="button"
                       onClick={() =>
-                        actualizarCantidad(producto.id, cantidad + 1)
+                        manejarCambioCantidad(String(producto.id), cantidad + 1)
                       }
+                      disabled={stockMax !== undefined && cantidad >= stockMax}
                     >
                       +
                     </button>
@@ -189,13 +263,14 @@ export default function CarritoPage() {
                   <button
                     className="btn btn-outline-danger btn-sm"
                     type="button"
-                    onClick={() => quitarDelCarrito(producto.id)}
-                    aria-label={`Quitar ${producto.nombre}`}
+                    onClick={() => quitarDelCarrito(String(producto.id))}
+                    aria-label={`Quitar ${producto.name}`}
                   >
                     ✕
                   </button>
                 </div>
-              ))}
+                );
+              })}
 
               <div className="d-flex justify-content-between align-items-center mt-3">
                 <button
@@ -221,6 +296,11 @@ export default function CarritoPage() {
               </h2>
 
               <form onSubmit={finalizarCompra} noValidate>
+                {errorCompra && (
+                  <div className="alert alert-danger py-2 small" role="alert">
+                    {errorCompra}
+                  </div>
+                )}
                 <div className="mb-2">
                   <label className="form-label fw-bold small">
                     Nombre <span className="text-danger">*</span>
@@ -301,8 +381,11 @@ export default function CarritoPage() {
                 <button
                   type="submit"
                   className="btn boton w-100 py-2 fs-5"
+                  disabled={procesando}
                 >
-                  Pagar ${totalPrecio.toLocaleString("es-CL")}
+                  {procesando
+                    ? "Procesando..."
+                    : `Pagar $${totalPrecio.toLocaleString("es-CL")}`}
                 </button>
               </form>
             </div>

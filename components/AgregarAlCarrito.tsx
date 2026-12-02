@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Producto } from "../datos/productos";
+import { Producto } from "../utils/tipos";
 import { useCarrito } from "./CarritoContext";
 import { useProductos } from "./ProductosContext";
 
@@ -16,12 +16,24 @@ export default function AgregarAlCarrito({
   const producto = productoActual(productoInicial);
   const [cantidad, setCantidad] = useState(1);
   const [agregado, setAgregado] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const manejarAgregar = () => {
-    agregarAlCarrito(producto, cantidad);
-    setAgregado(true);
-    setTimeout(() => setAgregado(false), 3000);
+  const manejarAgregar = async () => {
+    setErrorMsg(null);
+    try {
+      await agregarAlCarrito(producto, cantidad);
+      setAgregado(true);
+      setTimeout(() => setAgregado(false), 3000);
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : "No se pudo agregar al carrito."
+      );
+    }
   };
+
+  const stockDisponible = producto.stock ?? (producto.stocked ? 10 : 0);
+  const hayStock = producto.stocked && stockDisponible > 0;
+  const requiereLogin = errorMsg?.toLowerCase().includes("iniciar sesión");
 
   return (
     <div>
@@ -29,22 +41,24 @@ export default function AgregarAlCarrito({
         <strong>Disponibilidad: </strong>
         <span
           className={
-            producto.enStock ? "text-success fw-bold" : "text-danger fw-bold"
+            hayStock ? "text-success fw-bold" : "text-danger fw-bold"
           }
         >
-          {producto.enStock
-            ? `En stock (${producto.stock} unidades) — despacho inmediato`
+          {hayStock
+            ? producto.stock !== undefined
+              ? `En stock (${producto.stock} unidades) — despacho inmediato`
+              : "En stock — despacho inmediato"
             : "Agotado temporalmente (importación a pedido)"}
         </span>
       </p>
 
-      {producto.enStock ? (
+      {hayStock ? (
         <div className="d-flex align-items-center gap-3 flex-wrap">
           <div className="input-group" style={{ maxWidth: "140px" }}>
             <button
               type="button"
               className="btn btn-outline-secondary"
-              onClick={() => setCantidad(cantidad - 1)}
+              onClick={() => setCantidad((c) => Math.max(1, c - 1))}
               disabled={cantidad <= 1}
               aria-label="Disminuir cantidad"
             >
@@ -56,8 +70,8 @@ export default function AgregarAlCarrito({
             <button
               type="button"
               className="btn btn-outline-secondary"
-              onClick={() => setCantidad(cantidad + 1)}
-              disabled={cantidad >= producto.stock}
+              onClick={() => setCantidad((c) => Math.min(stockDisponible, c + 1))}
+              disabled={cantidad >= stockDisponible}
               aria-label="Aumentar cantidad"
             >
               +
@@ -89,6 +103,20 @@ export default function AgregarAlCarrito({
           <Link href="/carrito" className="alert-link">
             Ver carrito →
           </Link>
+        </div>
+      )}
+
+      {errorMsg && (
+        <div className="alert alert-warning mt-3 py-2" role="alert">
+          {errorMsg}
+          {requiereLogin && (
+            <>
+              {" "}
+              <Link href="/login" className="alert-link">
+                Iniciar sesión →
+              </Link>
+            </>
+          )}
         </div>
       )}
     </div>

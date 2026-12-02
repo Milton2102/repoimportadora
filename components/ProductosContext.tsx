@@ -1,42 +1,60 @@
 "use client";
 
-import React, { createContext, useContext, useState } from "react";
-import { Producto, productos as productosIniciales } from "../datos/productos";
-import { ItemCarrito } from "./CarritoContext";
+import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
+import { Producto } from "../utils/tipos";
+import { obtenerProductos } from "../utils/productosApi";
 
 interface ProductosContextType {
   productos: Producto[];
+  cargando: boolean;
+  error: string | null;
+  recargar: () => void;
   productoActual: (producto: Producto) => Producto;
-  descontarStock: (items: ItemCarrito[]) => void;
 }
 
 const ProductosContext = createContext<ProductosContextType>({
-  productos: productosIniciales,
+  productos: [],
+  cargando: true,
+  error: null,
+  recargar: () => {},
   productoActual: (producto) => producto,
-  descontarStock: () => {},
 });
 
 export function ProductosProvider({ children }: { children: React.ReactNode }) {
-  const [productos, setProductos] = useState<Producto[]>(productosIniciales);
+  const [productos, setProductos] = useState<Producto[]>([]);
+  const [cargando, setCargando] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const cargarProductos = useCallback(() => {
+    setCargando(true);
+    setError(null);
+    obtenerProductos()
+      .then((data) => {
+        setProductos(data);
+      })
+      .catch((err) => {
+        console.error("Error al cargar productos desde el API Gateway:", err);
+        setProductos([]);
+        setError(
+          err instanceof Error
+            ? err.message
+            : "No se pudo conectar con el servicio de catálogo."
+        );
+      })
+      .finally(() => setCargando(false));
+  }, []);
+
+  useEffect(() => {
+    cargarProductos();
+  }, [cargarProductos]);
 
   const productoActual = (producto: Producto) => {
     return productos.find((p) => p.id === producto.id) || producto;
   };
 
-  const descontarStock = (items: ItemCarrito[]) => {
-    setProductos((prev) =>
-      prev.map((p) => {
-        const item = items.find((i) => i.producto.id === p.id);
-        if (!item) return p;
-        const stock = Math.max(p.stock - item.cantidad, 0);
-        return { ...p, stock, enStock: stock > 0 };
-      })
-    );
-  };
-
   return (
     <ProductosContext.Provider
-      value={{ productos, productoActual, descontarStock }}
+      value={{ productos, cargando, error, recargar: cargarProductos, productoActual }}
     >
       {children}
     </ProductosContext.Provider>

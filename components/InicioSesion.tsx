@@ -1,69 +1,55 @@
 "use client";
 
 import React, { createContext, useContext, useState, useEffect } from "react";
+import { login, registro, NuevoUsuario, SesionUsuario } from "../utils/usuariosApi";
 
 export interface Usuario {
   nombre: string;
-  apellido?: string;
   correo: string;
-  contrasena: string;
+  token: string;
 }
 
 interface AuthContextType {
   usuarioActual: Usuario | null;
   cargando: boolean;
-  registrarUsuario: (u: Usuario) => { exito: boolean; mensaje?: string };
-  iniciarSesion: (correo: string, contrasena: string) => boolean;
+  registrarUsuario: (u: NuevoUsuario) => Promise<{ exito: boolean; mensaje?: string }>;
+  iniciarSesion: (correo: string, contrasena: string) => Promise<boolean>;
   cerrarSesion: () => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [usuarios, setUsuarios] = useState<Usuario[]>([]);
   const [usuarioActual, setUsuarioActual] = useState<Usuario | null>(null);
   const [cargando, setCargando] = useState(true);
 
   useEffect(() => {
-    const usuariosGuardados = localStorage.getItem("usuarios_db");
     const sesionActiva = localStorage.getItem("sesion_usuario");
-
-    if (usuariosGuardados) {
-      setUsuarios(JSON.parse(usuariosGuardados));
-    }
     if (sesionActiva) {
       setUsuarioActual(JSON.parse(sesionActiva));
     }
     setCargando(false);
   }, []);
 
-  const registrarUsuario = (nuevo: Usuario) => {
-    const existe = usuarios.some(
-      (u) => u.correo.toLowerCase() === nuevo.correo.toLowerCase()
-    );
-    if (existe) {
-      return { exito: false, mensaje: "El correo ya está registrado." };
-    }
-
-    const nuevosUsuarios = [...usuarios, nuevo];
-    setUsuarios(nuevosUsuarios);
-    localStorage.setItem("usuarios_db", JSON.stringify(nuevosUsuarios));
-    return { exito: true };
+  const registrarUsuario = async (nuevo: NuevoUsuario) => {
+    return registro(nuevo);
   };
 
-  const iniciarSesion = (correo: string, contrasena: string) => {
-    const encontrado = usuarios.find(
-      (u) =>
-        u.correo.toLowerCase() === correo.toLowerCase() &&
-        u.contrasena === contrasena
-    );
-
-    if (encontrado) {
-      setUsuarioActual(encontrado);
-      localStorage.setItem("sesion_usuario", JSON.stringify(encontrado));
-      return true;
+  const iniciarSesion = async (correo: string, contrasena: string) => {
+    const sesion: SesionUsuario | null = await login(correo, contrasena);
+    if (!sesion) {
+      return false;
     }
-    return false;
+
+    // Guardamos solo el JWT y datos básicos; nunca la contraseña.
+    const usuario: Usuario = {
+      nombre: sesion.nombre,
+      correo: sesion.correo,
+      token: sesion.token,
+    };
+    setUsuarioActual(usuario);
+    localStorage.setItem("sesion_usuario", JSON.stringify(usuario));
+    return true;
   };
 
   const cerrarSesion = () => {

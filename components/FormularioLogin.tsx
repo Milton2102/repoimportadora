@@ -13,7 +13,9 @@ export default function FormularioLogin() {
   const [contrasena, setContrasena] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
 
-  const manejarSubmit = (e: React.FormEvent) => {
+  const [enviando, setEnviando] = useState(false);
+
+  const manejarSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg("");
 
@@ -27,7 +29,11 @@ export default function FormularioLogin() {
       return;
     }
 
-    if (iniciarSesion(correo, contrasena)) {
+    setEnviando(true);
+    const exito = await iniciarSesion(correo, contrasena);
+    setEnviando(false);
+
+    if (exito) {
       router.push("/");
     } else {
       setErrorMsg("Correo o contraseña incorrectos.");
@@ -76,8 +82,8 @@ export default function FormularioLogin() {
         <div className="form-text">Debe tener entre 4 y 10 caracteres.</div>
       </div>
 
-      <button type="submit" className="btn boton w-100 py-2">
-        INICIAR SESIÓN
+      <button type="submit" className="btn boton w-100 py-2" disabled={enviando}>
+        {enviando ? "INICIANDO SESIÓN..." : "INICIAR SESIÓN"}
       </button>
     </form>
   );

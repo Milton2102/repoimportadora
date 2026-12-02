@@ -6,6 +6,7 @@ import Footer from "../components/Footer";
 import { CarritoProvider } from "../components/CarritoContext";
 import { ProductosProvider } from "../components/ProductosContext";
 import { AuthProvider } from "../components/InicioSesion";
+import { PedidosProvider } from "../components/PedidosContext";
 
 export const metadata: Metadata = {
   title: "Importadora Larraín | Tecnología importada para ti",
@@ -23,11 +24,13 @@ export default function RootLayout({
       <body className="d-flex flex-column min-vh-100">
         <AuthProvider>
           <ProductosProvider>
-            <CarritoProvider>
-              <Navbar />
-              <main className="container my-4 flex-grow-1">{children}</main>
-              <Footer />
-            </CarritoProvider>
+            <PedidosProvider>
+              <CarritoProvider>
+                <Navbar />
+                <main className="container my-4 flex-grow-1">{children}</main>
+                <Footer />
+              </CarritoProvider>
+            </PedidosProvider>
           </ProductosProvider>
         </AuthProvider>
       </body>

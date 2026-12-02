@@ -76,6 +76,17 @@ export default function Navbar() {
                     </span>
                   </li>
                   <li className="nav-item">
+                    <Link
+                      href="/pedidos"
+                      className={`nav-link px-3 py-2 text-white ${
+                        rutaActiva === "/pedidos" ? "activo fw-bold" : ""
+                      }`}
+                      onClick={() => setMenuAbierto(false)}
+                    >
+                      Mis pedidos
+                    </Link>
+                  </li>
+                  <li className="nav-item">
                     <button
                       type="button"
                       className="btn btn-outline-light btn-sm px-3 py-1 mx-1"

@@ -7,13 +7,11 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "api": "json-server --watch -p 4000 datos_prueba.json",
     "test": "karma start karma.conf.js --single-run",
     "test:watch": "karma start karma.conf.js --no-single-run --auto-watch"
   },
   "dependencies": {
     "bootstrap": "^5.3.8",
-    "json-server": "^0.17.4",
     "next": "16.4.3",
     "react": "19.3.0",
     "react-dom": "19.3.0"

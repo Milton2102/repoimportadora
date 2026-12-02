@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { obtenerProductoPorId } from "../../../datos/productos";
+import { obtenerProductoPorId } from "../../../utils/productosApi";
 import AgregarAlCarrito from "../../../components/AgregarAlCarrito";
 
 export const instant = false;
@@ -11,7 +11,7 @@ export default async function ProductoDetalle({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const producto = obtenerProductoPorId(id);
+  const producto = await obtenerProductoPorId(id);
 
   if (!producto) {
     notFound();
@@ -32,7 +32,7 @@ export default async function ProductoDetalle({
             </Link>
           </li>
           <li className="breadcrumb-item active" aria-current="page">
-            {producto.nombre}
+            {producto.name}
           </li>
         </ol>
       </nav>
@@ -47,8 +47,8 @@ export default async function ProductoDetalle({
                 </span>
               )}
               <img
-                src={producto.imagen}
-                alt={producto.nombre}
+                src={producto.image}
+                alt={producto.name}
                 className="img-fluid rounded"
                 style={{ maxHeight: "320px", objectFit: "contain" }}
               />
@@ -56,10 +56,10 @@ export default async function ProductoDetalle({
           </div>
 
           <div className="col-12 col-md-7">
-            <span className="badge bg-primary mb-2">{producto.categoria}</span>
-            <h1 className="h2 fw-bold text-azul mb-2">{producto.nombre}</h1>
-            <p className="text-secondary fs-5 mb-3">{producto.descripcion}</p>
-            <p className="fs-3 fw-bold text-naranjo mb-3">{producto.precio}</p>
+            <span className="badge bg-primary mb-2">{producto.category}</span>
+            <h1 className="h2 fw-bold text-azul mb-2">{producto.name}</h1>
+            <p className="text-secondary fs-5 mb-3">{producto.description}</p>
+            <p className="fs-3 fw-bold text-naranjo mb-3">{producto.price}</p>
 
             <AgregarAlCarrito producto={producto} />
 

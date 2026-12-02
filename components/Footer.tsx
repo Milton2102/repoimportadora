@@ -5,9 +5,6 @@ export default function Footer() {
         <p className="mb-1 fw-semibold">
           Importadora Larraín · Tecnología importada para ti
         </p>
-        <p className="mb-0 small text-light opacity-75">
-          Proyecto académico Desarrollo Fullstack II (DSY1104)
-        </p>
       </div>
     </footer>
   );

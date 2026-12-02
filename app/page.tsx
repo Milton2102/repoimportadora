@@ -1,8 +1,11 @@
+"use client";
+
 import Link from "next/link";
-import { productos } from "../datos/productos";
 import ItemProducto from "../components/ItemProducto";
+import { useProductos } from "../components/ProductosContext";
 
 export default function Home() {
+  const { productos } = useProductos();
   const destacados = productos.filter((p) => p.destacado).slice(0, 3);
 
   return (

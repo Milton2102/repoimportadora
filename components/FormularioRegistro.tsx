@@ -20,7 +20,9 @@ export default function FormularioRegistro() {
   const [contrasena, setContrasena] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
 
-  const manejarSubmit = (e: React.FormEvent) => {
+  const [enviando, setEnviando] = useState(false);
+
+  const manejarSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg("");
 
@@ -41,7 +43,9 @@ export default function FormularioRegistro() {
       return;
     }
 
-    const resultado = registrarUsuario({ nombre, apellido, correo, contrasena });
+    setEnviando(true);
+    const resultado = await registrarUsuario({ nombre, apellido, correo, contrasena });
+    setEnviando(false);
 
     if (resultado.exito) {
       router.push("/login");
@@ -114,8 +118,8 @@ export default function FormularioRegistro() {
         <div className="form-text">Debe tener entre 4 y 10 caracteres.</div>
       </div>
 
-      <button type="submit" className="btn boton w-100 py-2">
-        CREAR CUENTA
+      <button type="submit" className="btn boton w-100 py-2" disabled={enviando}>
+        {enviando ? "CREANDO CUENTA..." : "CREAR CUENTA"}
       </button>
     </form>
   );

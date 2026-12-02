@@ -1,57 +1,32 @@
-import datosPrueba from "../datos_prueba.json";
+import { Producto } from "./tipos";
 
-export interface Producto {
-  id: string;
-  category: string;
-  price: string;
-  precioNumerico: number;
-  stocked: boolean;
-  oferta?: boolean;
-  destacado?: boolean;
-  name: string;
-  image: string;
-  description: string;
-}
-
-export const API_BASE_URL = "http://localhost:4000/products";
+export const GATEWAY_BASE_URL =
+  process.env.NEXT_PUBLIC_GATEWAY_URL || "http://localhost:9090";
+export const API_BASE_URL = `${GATEWAY_BASE_URL}/products`;
 
 export async function obtenerProductos(
   fetchImpl: typeof fetch = fetch
 ): Promise<Producto[]> {
-  try {
-    const response = await fetchImpl(`${API_BASE_URL}/`, {
-      cache: "no-store",
-    });
-    if (!response.ok) {
-      throw new Error(`Error HTTP: ${response.status}`);
-    }
-    const data = await response.json();
-    return data as Producto[];
-  } catch {
-    return datosPrueba.products as Producto[];
+  const response = await fetchImpl(`${API_BASE_URL}`, { cache: "no-store" });
+  if (!response.ok) {
+    throw new Error(`Error HTTP: ${response.status}`);
   }
+  return (await response.json()) as Producto[];
 }
 
 export async function obtenerProductoPorId(
-  slug: string,
+  id: string,
   fetchImpl: typeof fetch = fetch
 ): Promise<Producto | null> {
   try {
-    const response = await fetchImpl(`${API_BASE_URL}/${slug}`, {
+    const response = await fetchImpl(`${API_BASE_URL}/${id}`, {
       cache: "no-store",
     });
     if (!response.ok) {
       return null;
     }
-    const producto = await response.json();
-    if (!producto || !producto.id) {
-      return null;
-    }
-    return producto as Producto;
+    return (await response.json()) as Producto;
   } catch {
-    const encontrado = (datosPrueba.products as Producto[]).find(
-      (p) => p.id === String(slug)
-    );
-    return encontrado || null;
+    return null;
   }
 }
